@@ -1,4 +1,4 @@
-import {drawPortraitFrame,portraitCrop} from "./portrait.js";
+import {drawPortraitFrame,createPortraitRenderer,meshTopology,stabilizeFace,validFace} from "./portrait.js";
 // Compare joint directions in camera coordinates, independent of hand orientation.
 export function countFingers(points, aspect) {
   function vector(a,b) {
@@ -56,19 +56,20 @@ export function setupCamera(button,status,notice,preview,select,move){
   const canvas=preview.querySelector('canvas'),ctx=canvas.getContext('2d',{alpha:false});
   const frame=document.createElement('canvas'),fc=frame.getContext('2d',{alpha:false});
   const portrait=new Image();portrait.src='src/portrait.png';
-  let session, detector, faceDetector, busy=false;
+  let session, detector, faceDetector, renderer, busy=false, initializing=false;
   function stop(message=''){
     session=null;video.srcObject?.getTracks().forEach(t=>t.stop());video.srcObject=null;
     preview.hidden=true;ctx.clearRect(0,0,canvas.width,canvas.height);
+    renderer?.destroy();renderer=null;
     button.setAttribute('aria-pressed','false');button.querySelector('span').textContent='Enable camera';
     notice.textContent=message;move(null);
   }
   window.addEventListener('pagehide',()=>stop());
   button.onclick=async()=>{
     if(session)return stop();
-    if(busy)return;
+    if(busy||initializing)return;
     if(!navigator.mediaDevices?.getUserMedia)return stop('Use HTTPS or localhost for camera access.');
-    const id=session={};
+    const id=session={};initializing=true;
     button.setAttribute('aria-pressed','true');button.querySelector('span').textContent='Stop camera';
     preview.hidden=false;notice.textContent='';status.textContent='Starting private camera tracking…';
     ctx.fillStyle='#e9eee9';ctx.fillRect(0,0,canvas.width,canvas.height);
@@ -76,18 +77,31 @@ export function setupCamera(button,status,notice,preview,select,move){
     try{
       const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
       if(session!==id)return stream.getTracks().forEach(t=>t.stop());
-      stream.getVideoTracks()[0].onended=()=>{if(session===id)stop('Camera disconnected. Tap a gesture to continue.')};
+      stream.getVideoTracks()[0].onended=()=>{if(session===id)stop('Camera disconnected. Use number keys to continue.')};
       video.srcObject=stream;await video.play();
-      await Promise.all([loadScript('src/hands/hands.js'),loadScript('node_modules/@mediapipe/face_detection/face_detection.js'),portrait.decode()]);
+      await Promise.all([loadScript('src/hands/hands.js'),loadScript('node_modules/@mediapipe/face_mesh/face_mesh.js'),portrait.decode()]);
       if(session!==id)return;
       detector ??= new window.Hands({locateFile:f=>new URL('src/hands/'+f,document.baseURI).href});
       detector.setOptions({maxNumHands:2,modelComplexity:1,minDetectionConfidence:.65,minTrackingConfidence:.6});
-      faceDetector ??= new window.FaceDetection({locateFile:f=>new URL('node_modules/@mediapipe/face_detection/'+f,document.baseURI).href});
-      faceDetector.setOptions({model:'short',minDetectionConfidence:.65,selfieMode:false});
-      const sourceCrop=portraitCrop(null,portrait.naturalWidth,portrait.naturalHeight);
-      let hands=[],faces=[];
+      faceDetector ??= new window.FaceMesh({locateFile:f=>new URL('node_modules/@mediapipe/face_mesh/'+f,document.baseURI).href});
+      faceDetector.setOptions({maxNumFaces:1,refineLandmarks:false,minDetectionConfidence:.65,minTrackingConfidence:.65,selfieMode:false});
+      status.textContent='Calibrating the portrait…';
+      // Detect the source landmarks once. No face geometry is written to storage.
+      // Calibrate the mirrored source so the eventual mirrored camera displays the original photo orientation.
+      let sourcePoints;
+      const source=document.createElement('canvas'), scale=Math.min(1,640/Math.max(portrait.naturalWidth,portrait.naturalHeight));
+      source.width=Math.round(portrait.naturalWidth*scale);source.height=Math.round(portrait.naturalHeight*scale);
+      const sc=source.getContext('2d');sc.translate(source.width,0);sc.scale(-1,1);sc.drawImage(portrait,0,0,source.width,source.height);
+      faceDetector.onResults(r=>{sourcePoints=r.multiFaceLandmarks?.[0]});
+      await faceDetector.send({image:source});
+      if(session!==id)return;
+      if(!validFace(sourcePoints))throw Error('No face landmarks found in portrait');
+      const topology=meshTopology(window.FACEMESH_TESSELATION,window.FACEMESH_FACE_OVAL,window.FACEMESH_LEFT_EYE,window.FACEMESH_RIGHT_EYE,window.FACEMESH_LIPS);
+      renderer=createPortraitRenderer(portrait,sourcePoints,topology);
+      faceDetector.reset();
+      let hands=[],faces=[],stable=null,previousTime=0;
       detector.onResults(r=>{hands=r.multiHandLandmarks||[]});
-      faceDetector.onResults(r=>{faces=r.detections||[]});
+      faceDetector.onResults(r=>{faces=r.multiFaceLandmarks||[]});
       async function tick(){
         if(session!==id)return;
         if(video.readyState>=2 && !busy){
@@ -101,15 +115,18 @@ export function setupCamera(button,status,notice,preview,select,move){
             if(session!==id)return;
             await faceDetector.send({image:frame});
             if(session!==id)return;
-            const visible=drawPortraitFrame(ctx,frame,faces,hands,portrait,sourceCrop);
+            const now=performance.now();
+            stable=stabilizeFace(stable,faces[0],now-previousTime);previousTime=now;
+            const visible=drawPortraitFrame(ctx,frame,stable,hands,renderer);
             const hand=hands[0],n=filter(hand?countFingers(hand,frame.width/frame.height):null,performance.now());
             move(hand||null);
             if(n!==null&&n!==undefined)select(n);
-            status.textContent=visible?(hand?'Live portrait • '+countFingers(hand,frame.width/frame.height)+' fingers':'Live portrait • raise one hand'):'Face not detected • reposition';
+            const nextStatus=visible?(hand?'Live portrait · '+countFingers(hand,frame.width/frame.height)+' fingers':'Live portrait'):'Face not detected · reposition';
+            if(status.textContent!==nextStatus)status.textContent=nextStatus;
           }catch(error){
             console.warn('Camera tracking failed:',error?.message);
             detector=null;faceDetector=null;
-            if(session===id)stop('Tracking unavailable. Retry or tap a gesture.');
+            if(session===id)stop('Tracking unavailable. Retry or use number keys.');
           }finally{busy=false}
         }
         if(session===id)setTimeout(tick,20);
@@ -117,8 +134,8 @@ export function setupCamera(button,status,notice,preview,select,move){
       tick();
     }catch(error){
       console.warn('Camera initialization failed:', error?.message);
-      if(session===id)stop(error.name==='NotAllowedError'?'Camera access denied. Allow access or tap a gesture.':'Camera unavailable. Retry or tap a gesture.');
-    }
+      if(session===id)stop(error.name==='NotAllowedError'?'Camera access denied. Allow access or use number keys.':'Camera unavailable. Retry or use number keys.');
+    }finally{initializing=false}
   };
   return stop;
 }

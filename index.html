@@ -12,7 +12,7 @@
   <div id="canvas-container" aria-hidden="true"></div>
   <canvas id="confetti" aria-hidden="true"></canvas>
   <header>
-    <div class="brand"><span class="star" aria-hidden="true">✦</span><div>Christmas Wishes <small>Make a little magic</small></div></div>
+    <div class="brand">Make a little magic</div>
     <div class="tools">
       <button id="camera" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10l6-4v12l-6-4"/></svg><span>Enable camera</span></button>
       <button id="motion" aria-label="Pause animation"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
@@ -25,13 +25,7 @@
   </figure>
   <p id="notice" role="status"></p>
   <h1 aria-live="polite" class="sr-only">Hey</h1>
-  <section class="controls" aria-label="Gesture controls">
-    <p>Raise your fingers or tap a word</p>
-    <div id="gestures"></div>
-  </section>
-  <div class="trees" aria-hidden="true">
-    <svg viewBox="0 0 230 155" fill="none"><path d="M40 16 19 56h12L8 91h22L1 123h78L51 91h21L49 56h12Z" fill="#184c38"/><path d="M119 4 91 54h16L78 93h25L67 140h104l-36-47h25l-29-39h16Z" fill="#2a7050"/><path d="M199 44 181 72h9l-21 31h15l-23 25h70l-24-25h13l-20-31h10Z" fill="#184c38"/><g class="tree-lights" fill="#c59035"><circle cx="34" cy="57" r="3"/><circle cx="56" cy="100" r="3"/><circle cx="109" cy="60" r="4"/><circle cx="136" cy="88" r="4"/><circle cx="95" cy="120" r="3"/><circle cx="146" cy="125" r="3"/><circle cx="194" cy="94" r="3"/><circle cx="212" cy="116" r="2"/></g><path d="m119 0 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z" fill="#c59035"/></svg>
-  </div>
+  <canvas class="trees" id="holiday-trees" aria-hidden="true"></canvas>
   <aside>May the year ahead bring you love, peace, joy and renewed hope. May the Lord lift His countenance upon you and give you peace.<strong>Merry Christmas and Happy New Year</strong></aside>
 </main>
 <script type="module" src="src/js/main.js"></script>

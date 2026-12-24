@@ -4,12 +4,14 @@ import {initScene} from './scene.js';
 import {createParticles,updateParticlesShaderUniforms,rotateParticles,changeShape} from './particles.js';
 import {setupCamera} from './tracking.js';
 import {fireworks} from './fireworks.js';
+import {holidayTrees} from './holiday-trees.js';
 
-const get=id=>document.getElementById(id),buttons=[];
+const get=id=>document.getElementById(id);
 const {scene,camera,composer,controls,clock}=initScene();
 await document.fonts.load('bold 160px Outfit');
 const mesh=createParticles();scene.add(mesh);
 const confetti=get('confetti'),ctx=confetti.getContext('2d');
+const drawTrees=holidayTrees(get('holiday-trees'));
 const velocity={x:0,y:0,z:0};
 let handDetected=false, influence=0,previous=null,paused=false,burstStart=-Infinity,drawBlast=null,active='HEY',raf;
 const camRight=new THREE.Vector3(),camUp=new THREE.Vector3(),camForward=new THREE.Vector3();
@@ -17,7 +19,6 @@ function resize(){confetti.width=innerWidth;confetti.height=innerHeight}
 resize();addEventListener('resize',resize);
 function select(n){
   if(!Number.isInteger(n)||n<0||n>5)return;
-  buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===n)));
   if(n===0){
     // The original word particles expand in 3D; colored confetti is layered above them.
     burstStart=performance.now();
@@ -26,17 +27,11 @@ function select(n){
   }else{
     active=WORDS[n];changeShape(active,camera);
     document.querySelector('h1').textContent=active;
-    drawBlast=null;burstStart=-Infinity;
+    // Let a moving celebration finish even if another gesture changes the word.
+    // A reduced-motion still is dismissed by the next gesture.
+    if(paused){drawBlast=null;burstStart=-Infinity;}
   }
   if(paused)render(performance.now());
-}
-for(const n of [1,2,3,4,5,0]){
-  const b=buttons[n]=document.createElement('button');
-  const number=document.createElement('b');number.textContent=n||'✦';
-  b.append(number,document.createTextNode(n?WORDS[n]:'Blast'));
-  b.setAttribute('aria-label',n?n+' finger'+(n===1?'':'s')+', '+WORDS[n]:'Fist, celebration blast');
-  b.setAttribute('aria-keyshortcuts',String(n));b.setAttribute('aria-pressed','false');
-  b.onclick=()=>select(n);get('gestures').append(b);
 }
 document.addEventListener('keydown',e=>{if(!e.repeat&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&/^[0-5]$/.test(e.key))select(Number(e.key))});
 function move(hand){
@@ -77,6 +72,7 @@ function render(now){
   }
   composer.render();ctx.clearRect(0,0,confetti.width,confetti.height);
   if(drawBlast)drawBlast(ctx,now);
+  drawTrees(now,paused);
 }
 function loop(now){render(now);raf=requestAnimationFrame(loop)}
 const motion=get('motion'),full=get('full'),pref=matchMedia('(prefers-reduced-motion: reduce)');
