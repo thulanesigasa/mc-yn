@@ -18,6 +18,27 @@ export function countFingers(points, aspect) {
   return count;
 }
 
+export function gestureFilter(){
+  let candidate, since, last, missing;
+  return (count,now)=>{
+    if(count===null){
+      candidate=null;
+      missing ??= now;
+      if(now-missing>500 && last!==null){
+        last=null;
+        return null;
+      }
+      return;
+    }
+    missing=null;
+    if(count!==candidate){candidate=count;since=now}
+    else if(now-since>=160 && count!==last){
+      last=count;
+      return count;
+    }
+  };
+}
+
 let loading;
 function loadHands(){
   return loading ??= new Promise((resolve,reject)=>{
@@ -50,7 +71,8 @@ export function setupCamera(button,status,select){
     button.setAttribute('aria-pressed','true');
     button.querySelector('span').textContent='Stop camera';
     status.textContent='Only your portrait is shown. Gestures stay on this device.';
-    let candidate, since, last, missing, ready=false;
+    const filter=gestureFilter();
+    let ready=false;
     try{
       const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
       if(session!==id) return stream.getTracks().forEach(t=>t.stop());
@@ -70,17 +92,9 @@ export function setupCamera(button,status,select){
             if(session!==id)return;
             const hand=result.multiHandLandmarks?.[0], now=performance.now();
             if(!ready){ready=true;status.textContent='Show one hand to the camera'}
-            if(!hand){
-              candidate=null;
-              missing ??= now;
-              if(now-missing>500){last=null;status.textContent='Show one hand to the camera'}
-              return;
-            }
-            missing=null;
-            const n=countFingers(hand,video.videoWidth/video.videoHeight);
-            if(n!==candidate){candidate=n;since=now}
-            else if(now-since>=160 && n!==last){
-              last=n;
+            const n=filter(hand?countFingers(hand,video.videoWidth/video.videoHeight):null,now);
+            if(n===null)status.textContent='Show one hand to the camera';
+            else if(n!==undefined){
               status.textContent=n===0?'Fist detected':n===1?'1 finger detected':n+' fingers detected';
               select(n);
             }

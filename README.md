@@ -1,56 +1,33 @@
-# Particle Interaction App
+# Christmas Wishes
 
-## English
+An interactive Christmas and New Year card with gold particle lettering, twinkling trees, snow and fireworks.
 
-An interactive visual project built with `Three.js + TensorFlow.js + MediaPipe` (entry file: `index.html`).
+## Run locally
 
-### Features
+From the repository directory run `python -m http.server 8000 --bind 127.0.0.1` and open [the greeting](http://localhost:8000/). The app needs no build step. For remote access, serve the folder over HTTPS.
 
-- Particle shape switching and glow effects
-- Camera-based gesture interaction
-- Dynamic Emotion Orb visualization
-- Fullscreen mode and basic control panel
+## Play
 
-### Quick Start
+Tap a gesture, use the number keys, or choose **Enable camera** and show one hand with your fingers spread. Hold each gesture briefly.
 
-1. Clone the repository:
+| Gesture | Key | Result |
+| --- | --- | --- |
+| One finger | 1 | Merry |
+| Two fingers | 2 | Christmas |
+| Three or four fingers | 3 or 4 | Happy |
+| Five fingers | 5 | New Year |
+| Closed fist | 0 | Fireworks and the full Christmas greeting |
 
-    ```bash
-    git clone https://github.com/Anton-Ding/partical-interaction.git
-    cd partical-interaction
-    ```
+Open your hand before making another fist. Pause freezes the animation while keeping controls available. Reduced motion starts paused.
 
-2. Run a local web server (required for ES Modules to load correctly without CORS errors):
-    ```bash
-    python -m http.server
-    ```
+## Camera and privacy
 
-3. Open your browser and navigate to `http://localhost:8000/`.
+The app processes frames on the device with the bundled MediaPipe Hands model. It displays a static portrait, never uploads camera frames and requests no microphone access. Choose **Stop camera** to release the camera. If camera access fails, check browser permissions or use the buttons.
 
-4. On first run, allow camera permissions and ensure CDN resources are reachable.
+## Tests
 
-### Usage
+Run `node --test gestures.test.mjs` with Node.js 22.12 or newer. Synthetic landmarks cover both hand orientations and all counts. To check real tracking, try both hands in good light and confirm one burst per closed fist.
 
-- Rendering and gesture detection initialize automatically after page load.
-- Use top and bottom controls to switch particle shapes and colors.
-- Active gesture mode is displayed in the top-left area.
+## Credits and license
 
-### License (Important)
-
-This project is released under a non-commercial license.
-
-- ✅ Allowed: personal learning, research, non-commercial sharing, and modification
-- ❌ Prohibited: any commercial use (including selling, paid integration, or profit-driven scenarios)
-
-See [LICENSE](./LICENSE) for full terms.
-
-### Commercial License & Contact
-
-For commercial use, please contact the author to obtain written permission first.
-
-- Contact details: [CONTACT.md](./CONTACT.md)
-
-## Credits & Inspiration
-
-This project was heavily inspired by the interaction models developed in [Anton-Ding/partical-interaction](https://github.com/Anton-Ding/partical-interaction).
-All credits for the original implementation goes to the respective author.
+Based on [Anton-Ding’s Particle Interaction](https://github.com/Anton-Ding/partical-interaction). The original [non-commercial license](LICENSE) and [contact details](CONTACT.md) apply. Bundled dependencies include [MediaPipe Hands](src/hands/LICENSE), [DM Sans](src/dm-sans-LICENSE.txt) and [Great Vibes](src/great-vibes-LICENSE.txt).
