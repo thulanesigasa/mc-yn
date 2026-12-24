@@ -1,3 +1,5 @@
+import {cameraFilter} from "./camera-grade.js";
+
 /**
  * Texture a real facial surface, rather than move a picture within a bounding box.
  * Landmark geometry and tessellation are provided by Google's MediaPipe Face Mesh.
@@ -151,19 +153,23 @@ export function createPortraitRenderer(portrait, sourcePoints, topology, sourceM
   };
 }
 
-export function drawPortraitFrame(ctx, frame, landmarks, hands, renderer) {
+export function drawPortraitFrame(ctx, frame, landmarks, hands, renderer, grade) {
   const {width:w,height:h}=ctx.canvas;
   const mask=renderer?.draw(landmarks,w,h);
   ctx.clearRect(0,0,w,h);
   if(!mask){
-    ctx.fillStyle='#e9eee9';ctx.fillRect(0,0,w,h);
-    ctx.fillStyle='#425549';ctx.font='18px sans-serif';ctx.textAlign='center';
+    ctx.fillStyle='#ededed';ctx.fillRect(0,0,w,h);
+    ctx.fillStyle='#454545';ctx.font='18px sans-serif';ctx.textAlign='center';
     ctx.fillText('Position your face in view',w/2,h/2);return false;
   }
   const live=()=>{
-    ctx.save();ctx.translate(w,0);ctx.scale(-1,1);ctx.drawImage(frame,0,0,w,h);ctx.restore();
+    ctx.save();ctx.filter=cameraFilter(grade);
+    ctx.translate(w,0);ctx.scale(-1,1);ctx.drawImage(frame,0,0,w,h);ctx.restore();
   };
-  live();ctx.drawImage(mask,0,0,w,h);
+  live();
+  // Preserve the original portrait texture and luminance. The grade affects only the live video,
+  // including hand cutouts. A neutral monochrome filter also prevents stray colour in future assets.
+  ctx.save();ctx.filter='grayscale(1)';ctx.drawImage(mask,0,0,w,h);ctx.restore();
   // Foreground hand occlusion is estimated from the palm and finger joints.
   // Keep the actual camera pixels outside the face mesh and inside these regions.
   for(const hand of hands||[]){

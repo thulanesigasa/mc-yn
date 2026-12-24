@@ -79,3 +79,24 @@ test('The celebration is still drawing at five and eight seconds, and ends at ni
   for(const t of [1200,6000,9000]){marks=0;draw(ctx,t);assert.ok(marks>0)}
   marks=0;draw(ctx,10100);assert.equal(marks,0);
 });
+
+import {toneStatistics,matchTone,cameraFilter} from './src/js/camera-grade.js';
+test('Monochrome grade matches reference midtones and remains bounded',()=>{
+  const reference={median:105,spread:65},live={median:150,spread:80};
+  const grade=matchTone(reference,live);
+  const matched=(live.median*grade.brightness-127.5)*grade.contrast+127.5;
+  assert.ok(Math.abs(matched-reference.median)<1);
+  assert.match(cameraFilter(grade),/^grayscale\(1\) brightness\([\d.]+\) contrast\([\d.]+\)$/);
+  const extreme=matchTone({median:230,spread:250},{median:2,spread:1});
+  assert.ok(extreme.brightness<=1.5&&extreme.contrast<=1.35);
+  assert.equal(toneStatistics([1,2]),null);
+  assert.equal(toneStatistics(Array.from({length:30},(_,i)=>i*8)).median,112);
+});
+test('Exposure correction settles instead of flickering with sudden light changes',()=>{
+  const previous={brightness:1,contrast:1};
+  const target=matchTone({median:90,spread:90},{median:165,spread:35});
+  const blended=matchTone({median:90,spread:90},{median:165,spread:35},previous,33);
+  assert.ok(blended.brightness>target.brightness&&blended.brightness<previous.brightness);
+  assert.ok(blended.contrast>previous.contrast&&blended.contrast<target.contrast);
+  assert.deepEqual(matchTone(null,null,previous),previous);
+});

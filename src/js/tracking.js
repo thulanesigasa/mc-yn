@@ -1,3 +1,4 @@
+import {createToneSampler,matchTone} from "./camera-grade.js";
 import {drawPortraitFrame,createPortraitRenderer,meshTopology,stabilizeFace,validFace} from "./portrait.js";
 // Compare joint directions in camera coordinates, independent of hand orientation.
 export function countFingers(points, aspect) {
@@ -72,7 +73,7 @@ export function setupCamera(button,status,notice,preview,select,move){
     const id=session={};initializing=true;
     button.setAttribute('aria-pressed','true');button.querySelector('span').textContent='Stop camera';
     preview.hidden=false;notice.textContent='';status.textContent='Starting private camera tracking…';
-    ctx.fillStyle='#e9eee9';ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle='#ededed';ctx.fillRect(0,0,canvas.width,canvas.height);
     const filter=gestureFilter();
     try{
       const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
@@ -98,6 +99,8 @@ export function setupCamera(button,status,notice,preview,select,move){
       if(!validFace(sourcePoints))throw Error('No face landmarks found in portrait');
       const topology=meshTopology(window.FACEMESH_TESSELATION,window.FACEMESH_FACE_OVAL,window.FACEMESH_LEFT_EYE,window.FACEMESH_RIGHT_EYE,window.FACEMESH_LIPS);
       renderer=createPortraitRenderer(portrait,sourcePoints,topology);
+      const sampleTone=createToneSampler(),referenceTone=sampleTone(source,sourcePoints);
+      let grade=null;
       faceDetector.reset();
       let hands=[],faces=[],stable=null,previousTime=0;
       detector.onResults(r=>{hands=r.multiHandLandmarks||[]});
@@ -116,8 +119,11 @@ export function setupCamera(button,status,notice,preview,select,move){
             await faceDetector.send({image:frame});
             if(session!==id)return;
             const now=performance.now();
-            stable=stabilizeFace(stable,faces[0],now-previousTime);previousTime=now;
-            const visible=drawPortraitFrame(ctx,frame,stable,hands,renderer);
+            const delta=now-previousTime;
+            stable=stabilizeFace(stable,faces[0],delta);previousTime=now;
+            if(stable)grade=matchTone(referenceTone,sampleTone(frame,faces[0]),grade,delta);
+            else grade=null;
+            const visible=drawPortraitFrame(ctx,frame,stable,hands,renderer,grade||undefined);
             const hand=hands[0],n=filter(hand?countFingers(hand,frame.width/frame.height):null,performance.now());
             move(hand||null);
             if(n!==null&&n!==undefined)select(n);
