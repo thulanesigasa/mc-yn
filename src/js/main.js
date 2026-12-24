@@ -1,157 +1,44 @@
-import * as THREE from 'three';
-import { CONFIG, SHAPES_ORDER } from './config.js';
-import { initScene } from './scene.js';
-import { hideLoader, toggleFullScreen, updateActiveShapeButton, updateModeUI } from './ui.js';
-import { createParticles, updateParticlesShaderUniforms, rotateParticles, changeShape, updateBaseColor } from './particles.js';
-import {
-    initCamera,
-    initHandDetector,
-    startHandTracking,
-    isHandDetected,
-    handInfluence,
-    rotationVelocity,
-    setSlapCallback,
-    setStableModeCallback
-} from './tracking.js';
+import {setupCamera} from './tracking.js';
+import {createScene} from './scene.js';
 
-let scene, camera, renderer, composer, controls, clock;
-let particlesMesh;
-let currentShape = 'HEY';
-let stats; // For FPS testing via CDN payload
-let isCameraVisible = true;
-
-async function init() {
-    const sceneSetup = initScene();
-    scene = sceneSetup.scene;
-    camera = sceneSetup.camera;
-    renderer = sceneSetup.renderer;
-    composer = sceneSetup.composer;
-    controls = sceneSetup.controls;
-    clock = sceneSetup.clock;
-
-    // Optional Stats for testing natively via CDN
-    stats = new window.Stats();
-    stats.showPanel(0);
-    stats.dom.style.cssText = 'position:fixed;top:0;right:0;cursor:pointer;opacity:0.6;z-index:10000';
-    document.body.appendChild(stats.dom);
-
-    // Load async services
-    await initCamera();
-    await initHandDetector();
-
-    // Start initial mode
-    particlesMesh = createParticles();
-    scene.add(particlesMesh);
-
-    setupEventListeners();
-
-    hideLoader();
-
-    // Show Onboarding natively in simple HTTP server
-    const onboarding = document.getElementById('onboarding-overlay');
-    if (onboarding) onboarding.classList.remove('hidden');
-
-    const videoEl = document.getElementById('video');
-    if (videoEl) {
-        videoEl.className = 'video-pip';
-        videoEl.style.display = 'block';
-    }
-
-    // Wait for user to click start
-    const startBtn = document.getElementById('start-btn');
-    if (startBtn) {
-        startBtn.addEventListener('click', () => {
-            onboarding.style.opacity = '0';
-            setTimeout(() => onboarding.style.display = 'none', 500);
-            startHandTracking();
-            animate();
-        });
-    } else {
-        startHandTracking();
-        animate();
-    }
+const get=id=>document.getElementById(id);
+const scene=createScene(get('scene'));
+const words=['Merry Christmas','Merry','Christmas','Happy','Happy','New Year'];
+const buttons=[];
+function select(n){
+  buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===n)));
+  document.querySelector('h1').textContent=n?words[n]:'Merry Christmas and Happy New Year!';
+  scene.show(words[n],n===0);
 }
-
-function setupEventListeners() {
-    // Slap gesture next shape
-    setSlapCallback(() => {
-        const idx = SHAPES_ORDER.indexOf(currentShape);
-        const next = SHAPES_ORDER[(idx + 1) % SHAPES_ORDER.length];
-        currentShape = next;
-        changeShape(currentShape, camera);
-        updateActiveShapeButton(currentShape);
-    });
-
-    setStableModeCallback((mode) => {
-        let nextShape = currentShape;
-        if (mode === 'shape_basani') {
-            nextShape = 'Basani';
-        } else if (mode === 'shape_mageza') {
-            nextShape = 'Mageza';
-        }
-
-        if (nextShape !== currentShape) {
-            currentShape = nextShape;
-            changeShape(currentShape, camera);
-            updateActiveShapeButton(currentShape);
-        }
-    });
-
-    // Button Listeners
-    document.querySelectorAll('[data-shape]').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            currentShape = e.target.dataset.shape;
-            changeShape(currentShape, camera);
-            updateActiveShapeButton(currentShape);
-        });
-    });
-
-    document.getElementById('color-picker').addEventListener('input', (e) => {
-        updateBaseColor(e.target.value);
-    });
-
-    document.getElementById('fullscreen-btn').addEventListener('click', toggleFullScreen);
-
-    document.getElementById('mode-switch-btn').addEventListener('click', () => {
-        isCameraVisible = !isCameraVisible;
-        const videoEl = document.getElementById('video');
-        if (videoEl) {
-            videoEl.style.display = isCameraVisible ? 'block' : 'none';
-        }
-    });
-
-    document.getElementById('theme-switch-btn').addEventListener('click', () => {
-        document.body.classList.toggle('dark-mode');
-    });
+for(const n of [1,2,3,4,5,0]){
+  const button=buttons[n]=document.createElement('button');
+  button.innerHTML='<b>'+(n||'✷')+'</b>'+(n?words[n]:'Blast');
+  button.setAttribute('aria-label',n?n+' finger'+(n===1?'':'s')+', '+words[n]:'Fist, celebration blast');
+  button.setAttribute('aria-keyshortcuts',String(n));
+  button.title=n?'Press '+n:'Make a fist or press 0';
+  button.setAttribute('aria-pressed','false');
+  button.onclick=()=>select(n);
+  get('gestures').append(button);
 }
-
-function animate() {
-    requestAnimationFrame(animate);
-    if (stats) stats.begin();
-    const time = clock.getElapsedTime();
-
-    if (particlesMesh && particlesMesh.visible) {
-        updateParticlesShaderUniforms(time, isHandDetected, handInfluence);
-
-        const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
-        const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).normalize();
-        const camForward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
-
-        rotateParticles(camUp, camRight, camForward, rotationVelocity);
-
-        // Decay rotation
-        rotationVelocity.x = THREE.MathUtils.clamp(rotationVelocity.x, -0.06, 0.06) * 0.92;
-        rotationVelocity.y = THREE.MathUtils.clamp(rotationVelocity.y, -0.06, 0.06) * 0.92;
-        rotationVelocity.z = THREE.MathUtils.clamp(rotationVelocity.z, -0.035, 0.035) * 0.96;
-
-        controls.autoRotate = !isHandDetected;
-        controls.autoRotateSpeed = isHandDetected ? 0 : 1.0;
-        controls.update();
-    }
-
-    composer.render();
-    if (stats) stats.end();
+document.addEventListener('keydown',e=>{
+  if(!e.repeat&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&/^[0-5]$/.test(e.key))select(Number(e.key));
+});
+setupCamera(get('camera'),get('status'),select);
+const motion=get('motion'), full=get('full');
+function label(button,value){button.title=value;button.setAttribute('aria-label',value)}
+const media=matchMedia('(prefers-reduced-motion: reduce)');
+function pause(value){
+  scene.pause(value);
+  label(motion,value?'Play animation':'Pause animation');
+  motion.querySelector('path').setAttribute('d',value?'M7 5l11 7-11 7Z':'M8 5v14M16 5v14');
 }
-
-// Start
-init();
+pause(media.matches);
+media.onchange=e=>pause(e.matches);
+motion.onclick=()=>pause(!scene.paused);
+full.hidden=!document.fullscreenEnabled;
+if(full.hidden)full.style.display='none';
+full.onclick=async()=>{
+  try{await (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())}
+  catch{get('status').textContent='Fullscreen unavailable in this browser.'}
+};
+document.onfullscreenchange=()=>label(full,document.fullscreenElement?'Exit fullscreen':'Enter fullscreen');

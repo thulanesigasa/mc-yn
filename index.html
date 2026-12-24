@@ -1,166 +1,30 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dual Mode Interaction - Emotion Orb + Particles</title>
-    <!-- Keep Tailwind CDN for static Server -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script async src="https://unpkg.com/es-module-shims@1.6.3/dist/es-module-shims.js"></script>
-    <script type="importmap">
-        {
-            "imports": {
-                "three": "https://cdn.jsdelivr.net/npm/three@0.154.0/build/three.module.js",
-                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.154.0/examples/jsm/"
-            }
-        }
-    </script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
-    <!-- Add Stats.js CDN -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/stats.js/16/Stats.min.js"></script>
-    <link rel="stylesheet" href="./src/css/style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700&display=swap" rel="stylesheet">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Christmas Wishes</title>
+<link rel="stylesheet" href="src/css/style.css">
 </head>
-
 <body>
-    <div id="canvas-container"></div>
-    <video id="video" playsinline></video>
-
-    <div id="loader-overlay">
-        <div class="loader mb-6"></div>
-        <div class="text-[var(--accent-color)] text-2xl font-bold tracking-widest uppercase">Dual System</div>
-        <div class="text-[var(--text-muted)] text-xs mt-3 tracking-widest">INITIALIZING...</div>
+<main>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <header>
+    <img src="src/portrait.png" alt="Portrait of the sender" width="76" height="76">
+    <div class="tools">
+      <button id="camera" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10l6-4v12l-6-4"/></svg><span>Enable camera</span></button>
+      <button id="motion" aria-label="Pause animation"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></svg></button>
+      <button id="full" aria-label="Enter fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
     </div>
-
-    <!-- Onboarding Overlay -->
-    <div id="onboarding-overlay"
-        style="background-color: var(--bg-color);"
-        class="hidden fixed inset-0 z-40 flex flex-col items-center justify-center p-6 text-center transition-opacity duration-500">
-        <h2 class="text-3xl font-bold text-[var(--accent-color)] mb-6 tracking-wide">Gesture Controls</h2>
-        <div class="grid grid-cols-2 md:grid-cols-3 gap-4 max-w-4xl text-left">
-            <div class="glass-panel p-4 border-[var(--panel-border)]">
-                <div class="w-8 h-8 mb-2 text-[var(--accent-color)]">
-                    <svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.042 21.672 13.684 16.6m0 0-2.51 2.225.569-9.47 5.227 7.917-3.286-.672ZM12 2.25V4.5m5.834.166-1.591 1.591M20.25 10.5H18M7.757 14.743l-1.59 1.59M6 10.5H3.75m4.007-4.243-1.59-1.59" />
-                    </svg>
-                </div>
-                <h3 class="text-md font-bold text-[var(--text-color)] mb-1">Index Finger</h3>
-                <p class="text-[var(--text-muted)] text-xs">Switch to "Basani"</p>
-            </div>
-            <div class="glass-panel p-4 border-[var(--panel-border)]">
-                <div class="w-8 h-8 mb-2 text-[var(--accent-color)]">
-                    <svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.042 21.672 13.684 16.6m0 0-2.51 2.225.569-9.47 5.227 7.917-3.286-.672ZM12 2.25V4.5m5.834.166-1.591 1.591M20.25 10.5H18M7.757 14.743l-1.59 1.59M6 10.5H3.75m4.007-4.243-1.59-1.59" />
-                    </svg>
-                </div>
-                <h3 class="text-md font-bold text-[var(--text-color)] mb-1">Two Fingers</h3>
-                <p class="text-[var(--text-muted)] text-xs">Switch to "Mageza"</p>
-            </div>
-            <div class="glass-panel p-4 border-[var(--panel-border)]">
-                <div class="w-8 h-8 mb-2 text-[var(--accent-color)]">
-                    <svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.05 4.575a1.575 1.575 0 1 0-3.15 0v3m3.15-3v-1.5a1.575 1.575 0 0 1 3.15 0v1.5m-3.15 0 .075 5.925m3.075.75V4.575m0 0a1.575 1.575 0 0 1 3.15 0V15M6.9 7.575a1.575 1.575 0 1 0-3.15 0v8.175a6.75 6.75 0 0 0 6.75 6.75h2.018a5.25 5.25 0 0 0 3.712-1.538l1.732-1.732a5.25 5.25 0 0 0 1.538-3.712l.003-2.024a.668.668 0 0 1 .198-.471 1.575 1.575 0 1 0-2.228-2.228 3.818 3.818 0 0 0-1.12 2.687M6.9 7.575V12m6.27 4.318A4.49 4.49 0 0 1 16.35 15m.002 0h-.002" />
-                    </svg>
-                </div>
-                <h3 class="text-md font-bold text-[var(--text-color)] mb-1">Open Palm</h3>
-                <p class="text-[var(--text-muted)] text-xs">Energy Burst</p>
-            </div>
-            <div class="glass-panel p-4 border-[var(--panel-border)]">
-                <div class="w-8 h-8 mb-2 text-[var(--accent-color)]">
-                    <svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
-                    </svg>
-                </div>
-                <h3 class="text-md font-bold text-[var(--text-color)] mb-1">Fist</h3>
-                <p class="text-[var(--text-muted)] text-xs">Rotate Particle</p>
-            </div>
-            <div class="glass-panel p-4 border-[var(--panel-border)]">
-                <div class="w-8 h-8 mb-2 text-[var(--accent-color)]">
-                    <svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.89 1.113l-3.042.76a.375.375 0 01-.454-.455l.76-3.042a4.5 4.5 0 011.113-1.89L16.862 4.487zm0 0L19.5 7.125" />
-                    </svg>
-                </div>
-                <h3 class="text-md font-bold text-[var(--text-color)] mb-1">Hand Movement</h3>
-                <p class="text-[var(--text-muted)] text-xs">Roll Plane</p>
-            </div>
-        <button id="start-btn"
-            class="mt-10 px-8 py-3 bg-pink-500/20 hover:bg-pink-500/40 border border-pink-400/50 text-[var(--accent-color)] font-bold rounded-full transition-all hover:scale-105">ENTER
-            EXPERIENCE</button>
-    </div>
-
-    <!-- Error Overlay -->
-    <div id="error-overlay"
-        class="hidden fixed inset-0 z-50 bg-red-900/90 flex flex-col items-center justify-center p-6 text-center">
-        <h2 class="text-3xl font-bold text-white mb-4">Camera Access Denied</h2>
-        <p class="text-red-200 mb-6 max-w-md">This experience requires camera access for hand and face tracking
-            detection. Please allow camera permissions in your browser and reload.</p>
-        <button onclick="location.reload()"
-            class="px-6 py-2 bg-white text-red-900 font-bold rounded hover:bg-gray-200">Reload Page</button>
-    </div>
-
-    <div class="absolute top-0 left-0 w-full h-full pointer-events-none z-10 p-4 md:p-8 flex flex-col justify-between">
-        <div class="flex justify-between items-start pointer-events-auto gap-4">
-            <div class="glass-panel p-5">
-                <h1 class="text-[var(--text-color)] text-2xl font-bold mb-2">
-                    <span id="mode-title">Particle Flow</span>
-                    <span class="text-xs text-[var(--accent-color)]">v3.1 (GPU)</span>
-                </h1>
-                <div class="flex items-center gap-3 bg-black/30 rounded-full px-3 py-1 w-fit border border-white/5">
-                    <div id="status-dot" class="w-2 h-2 rounded-full bg-red-500 transition-all duration-500"></div>
-                    <span id="status-text"
-                        class="text-[10px] text-gray-300 font-mono uppercase tracking-wider">Initializing</span>
-                </div>
-                <div id="gesture-modes"
-                    class="text-[10px] text-[var(--text-muted)] mt-3 font-mono border-t border-[var(--panel-border)] pt-2 transition-opacity">
-                    <div id="mode-scale" class="mode-item">Energy Burst (Palm)</div>
-                    <div id="mode-rotate" class="mode-item">Rotate Particle (Fist)</div>
-                    <div id="mode-roll" class="mode-item">Roll Plane (Movement)</div>
-                    <div id="mode-shape_basani" class="mode-item">Basani (Index)</div>
-                    <div id="mode-shape_mageza" class="mode-item">Mageza (Two Fingers)</div>
-                </div>
-            </div>
-
-            <div class="flex flex-col gap-3 items-end">
-                <button id="theme-switch-btn"
-                    class="glass-panel p-4 text-[var(--text-color)] hover:text-[var(--accent-color)] control-btn rounded-full mb-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z" />
-                    </svg>
-                </button>
-                <button id="fullscreen-btn"
-                    class="glass-panel p-4 text-[var(--text-color)] hover:text-[var(--accent-color)] control-btn rounded-full mb-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
-                    </svg>
-                </button>
-                <button id="mode-switch-btn"
-                    class="glass-panel px-4 py-2 text-[var(--text-color)] hover:text-[var(--accent-color)] control-btn rounded-lg text-xs font-bold tracking-wide">
-                    Toggle Camera
-                </button>
-            </div>
-        </div>
-
-        <div id="particle-controls"
-            class="pointer-events-auto flex flex-col md:flex-row gap-6 items-end md:items-center justify-between w-full transition-opacity">
-            <!-- Shape buttons removed per request -->
-            <div class="glass-panel p-4 flex items-center gap-4">
-                <span class="text-[var(--text-color)] text-xs font-mono tracking-wider uppercase">Emission Color</span>
-                <input type="color" id="color-picker" value="#ec4899" class="w-8 h-8 rounded-full cursor-pointer">
-            </div>
-        </div>
-    </div>
-
-    <div class="fixed bottom-2 w-full text-center pointer-events-none z-50">
-        <p class="text-xs text-[var(--accent-color)] font-bold opacity-70 tracking-widest uppercase">a product of ptechsolutions
-        </p>
-    </div>
-
-    <!-- Switch to standard module import without bundler -->
-    <script type="module" src="./src/js/main.js"></script>
+    <div id="status" role="status"></div>
+  </header>
+  <h1 aria-live="polite">Merry Christmas</h1>
+  <section aria-label="Gesture controls">
+    <p>Raise 1–5 fingers or make a fist to blast</p>
+    <div id="gestures"></div>
+  </section>
+  <aside>May the year ahead bring you love, joy and renewed hope. May the Lord lift His countenance upon you and give you peace.</aside>
+</main>
+<script type="module" src="src/js/main.js"></script>
 </body>
-
 </html>
