@@ -1,10 +1,10 @@
-# Christmas Wishes
+# mc-yn
 
 ![Three.js](https://img.shields.io/badge/Three.js-0.154.0-202020?style=flat-square)
 ![MediaPipe](https://img.shields.io/badge/MediaPipe-Hands-1e5139?style=flat-square)
 ![License](https://img.shields.io/badge/License-Non--commercial-b23735?style=flat-square)
 
-An interactive Christmas and New Year greeting that brings the original Particle Interaction GPU animation back to a pure white canvas, with red, evergreen and gold particles, richly illustrated evergreens and an extended confetti celebration.
+A gesture-controlled Christmas and New Year greeting that brings the original Particle Interaction GPU animation back to a pure white canvas, with red, evergreen and gold particles, richly illustrated evergreens and an extended confetti celebration.
 
 ## Features
 
@@ -52,8 +52,17 @@ Three.js 0.154.0, WebGL 2, MediaPipe Hands, JavaScript modules, Canvas 2D, HTML,
 ## Run locally
 
 ```sh
+git clone https://github.com/thulanesigasa/mc-yn.git
+cd mc-yn
 npm ci
 npm run dev
+```
+
+For an existing checkout, update its remote once:
+
+```sh
+git remote set-url origin https://github.com/thulanesigasa/mc-yn.git
+git pull origin main
 ```
 
 Open [http://localhost:8000](http://localhost:8000). Choose Enable camera and grant browser permission. For remote access serve the built folder via HTTPS.
