@@ -1,44 +1,95 @@
+import * as THREE from 'three';
+import {WORDS} from './config.js';
+import {initScene} from './scene.js';
+import {createParticles,updateParticlesShaderUniforms,rotateParticles,changeShape} from './particles.js';
 import {setupCamera} from './tracking.js';
-import {createScene} from './scene.js';
+import {fireworks} from './fireworks.js';
 
-const get=id=>document.getElementById(id);
-const scene=createScene(get('scene'));
-const words=['Merry Christmas','Merry','Christmas','Happy','Happy','New Year'];
-const buttons=[];
+const get=id=>document.getElementById(id),buttons=[];
+const {scene,camera,composer,controls,clock}=initScene();
+await document.fonts.load('bold 160px Outfit');
+const mesh=createParticles();scene.add(mesh);
+const confetti=get('confetti'),ctx=confetti.getContext('2d');
+const velocity={x:0,y:0,z:0};
+let handDetected=false, influence=0,previous=null,paused=false,burstStart=-Infinity,drawBlast=null,active='HEY',raf;
+const camRight=new THREE.Vector3(),camUp=new THREE.Vector3(),camForward=new THREE.Vector3();
+function resize(){confetti.width=innerWidth;confetti.height=innerHeight}
+resize();addEventListener('resize',resize);
 function select(n){
+  if(!Number.isInteger(n)||n<0||n>5)return;
   buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===n)));
-  document.querySelector('h1').textContent=n?words[n]:'Merry Christmas and Happy New Year!';
-  scene.show(words[n],n===0);
+  if(n===0){
+    // The original word particles expand in 3D; colored confetti is layered above them.
+    burstStart=performance.now();
+    drawBlast=fireworks(confetti.width,confetti.height,burstStart,paused);
+    document.querySelector('h1').textContent='Merry Christmas and Happy New Year!';
+  }else{
+    active=WORDS[n];changeShape(active,camera);
+    document.querySelector('h1').textContent=active;
+    drawBlast=null;burstStart=-Infinity;
+  }
+  if(paused)render(performance.now());
 }
 for(const n of [1,2,3,4,5,0]){
-  const button=buttons[n]=document.createElement('button');
-  button.innerHTML='<b>'+(n||'✷')+'</b>'+(n?words[n]:'Blast');
-  button.setAttribute('aria-label',n?n+' finger'+(n===1?'':'s')+', '+words[n]:'Fist, celebration blast');
-  button.setAttribute('aria-keyshortcuts',String(n));
-  button.title=n?'Press '+n:'Make a fist or press 0';
-  button.setAttribute('aria-pressed','false');
-  button.onclick=()=>select(n);
-  get('gestures').append(button);
+  const b=buttons[n]=document.createElement('button');
+  const number=document.createElement('b');number.textContent=n||'✦';
+  b.append(number,document.createTextNode(n?WORDS[n]:'Blast'));
+  b.setAttribute('aria-label',n?n+' finger'+(n===1?'':'s')+', '+WORDS[n]:'Fist, celebration blast');
+  b.setAttribute('aria-keyshortcuts',String(n));b.setAttribute('aria-pressed','false');
+  b.onclick=()=>select(n);get('gestures').append(b);
 }
-document.addEventListener('keydown',e=>{
-  if(!e.repeat&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&/^[0-5]$/.test(e.key))select(Number(e.key));
-});
-setupCamera(get('camera'),get('status'),select);
-const motion=get('motion'), full=get('full');
+document.addEventListener('keydown',e=>{if(!e.repeat&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&/^[0-5]$/.test(e.key))select(Number(e.key))});
+function move(hand){
+  handDetected=!!hand;
+  if(!hand){previous=null;influence=0;return}
+  const getDist=(i,j)=>Math.hypot(hand[i].x-hand[j].x,hand[i].y-hand[j].y);
+  const avgDist=[4,8,12,16,20].reduce((sum,i)=>sum+getDist(i,0),0)/5;
+  influence=THREE.MathUtils.lerp(influence,Math.max(0,Math.min(1,(avgDist-.08)/.32)),.2);
+  // Keep the pre-holiday smoothed palm movement / plane rotation behavior.
+  const p={x:hand[8].x,y:hand[8].y,angle:Math.atan2(hand[5].y-hand[17].y,hand[5].x-hand[17].x)};
+  if(previous){
+    const x=THREE.MathUtils.lerp(previous.x,p.x,.2),y=THREE.MathUtils.lerp(previous.y,p.y,.2);
+    const dx=x-previous.x,dy=y-previous.y;
+    if(Math.abs(dx)>.005||Math.abs(dy)>.005){
+      if(Math.abs(dx)>Math.abs(dy))velocity.y-=dx*3.5;else velocity.x+=dy*3.5;
+    }
+    let angle=p.angle-previous.angle;
+    if(angle>Math.PI)angle-=2*Math.PI;if(angle<-Math.PI)angle+=2*Math.PI;
+    velocity.z=THREE.MathUtils.lerp(velocity.z,-angle*1.5,.3);
+    previous={x,y,angle:p.angle};
+  }else previous=p;
+}
+setupCamera(get('camera'),get('status'),get('notice'),get('camera-preview'),select,move);
+function render(now){
+  const elapsed=now-burstStart;
+  const burst=elapsed>=0&&elapsed<1600?Math.sin(Math.PI*Math.min(1,elapsed/1600))*.85:0;
+  updateParticlesShaderUniforms(paused?0:clock.getElapsedTime(),!paused&&handDetected,paused?0:influence,paused?0:burst);
+  if(!paused){
+    camRight.set(1,0,0).applyQuaternion(camera.quaternion).normalize();
+    camUp.set(0,1,0).applyQuaternion(camera.quaternion).normalize();
+    camForward.set(0,0,-1).applyQuaternion(camera.quaternion).normalize();
+    rotateParticles(camUp,camRight,camForward,velocity);
+    velocity.x=THREE.MathUtils.clamp(velocity.x,-.06,.06)*.92;
+    velocity.y=THREE.MathUtils.clamp(velocity.y,-.06,.06)*.92;
+    velocity.z=THREE.MathUtils.clamp(velocity.z,-.035,.035)*.96;
+    controls.autoRotate=!handDetected;controls.autoRotateSpeed=handDetected?0:1;
+    controls.update();
+  }
+  composer.render();ctx.clearRect(0,0,confetti.width,confetti.height);
+  if(drawBlast)drawBlast(ctx,now);
+}
+function loop(now){render(now);raf=requestAnimationFrame(loop)}
+const motion=get('motion'),full=get('full'),pref=matchMedia('(prefers-reduced-motion: reduce)');
 function label(button,value){button.title=value;button.setAttribute('aria-label',value)}
-const media=matchMedia('(prefers-reduced-motion: reduce)');
 function pause(value){
-  scene.pause(value);
+  paused=value;cancelAnimationFrame(raf);document.body.classList.toggle('paused',value);
   label(motion,value?'Play animation':'Pause animation');
   motion.querySelector('path').setAttribute('d',value?'M7 5l11 7-11 7Z':'M8 5v14M16 5v14');
+  drawBlast=null;burstStart=-Infinity;
+  if(value)render(performance.now());else raf=requestAnimationFrame(loop);
 }
-pause(media.matches);
-media.onchange=e=>pause(e.matches);
-motion.onclick=()=>pause(!scene.paused);
-full.hidden=!document.fullscreenEnabled;
-if(full.hidden)full.style.display='none';
-full.onclick=async()=>{
-  try{await (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())}
-  catch{get('status').textContent='Fullscreen unavailable in this browser.'}
-};
+pause(pref.matches);pref.onchange=e=>pause(e.matches);motion.onclick=()=>pause(!paused);
+full.hidden=!document.fullscreenEnabled;if(full.hidden)full.style.display='none';
+full.onclick=async()=>{try{await(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())}catch{get('notice').textContent='Fullscreen unavailable.'}};
 document.onfullscreenchange=()=>label(full,document.fullscreenElement?'Exit fullscreen':'Enter fullscreen');
+addEventListener('resize',()=>{if(paused)render(performance.now())});
