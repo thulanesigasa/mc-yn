@@ -39,14 +39,43 @@ test('Leaving the frame resets detection',()=>{
   assert.equal(filter(0,1100),0);
 });
 import {WORDS} from './src/js/config.js';
-import {faceRect} from './src/js/portrait.js';
+import { createRequire } from 'node:module';
+import {meshTopology,stabilizeFace,validFace,LANDMARK_COUNT} from './src/js/portrait.js';
 test('Holiday words are unique and follow the requested finger counts',()=>{
   assert.deepEqual(WORDS,[null,'Merry','Christmas','And','Happy','New Year']);
 });
-test('Face overlay uses mirrored position and scales to the camera frame',()=>{
-  const box=faceRect({boundingBox:{xCenter:.25,yCenter:.4,width:.2,height:.3}},640,480);
-  assert.equal(box.x,480);assert.equal(box.y,192);
-  assert.ok(Math.abs(box.rx-74.24)<.001);assert.ok(Math.abs(box.ry-83.52)<.001);
-  assert.equal(faceRect(null,640,480),null);
-  assert.equal(faceRect({boundingBox:{xCenter:.5,yCenter:.5,width:0,height:.1}},640,480),null);
+
+const mp=createRequire(import.meta.url)('@mediapipe/face_mesh');
+test('Canonical surface closes eyes, mouth and softly extends the whole face outline',()=>{
+  const {triangles,oval}=meshTopology(mp.FACEMESH_TESSELATION,mp.FACEMESH_FACE_OVAL,mp.FACEMESH_LEFT_EYE,mp.FACEMESH_RIGHT_EYE,mp.FACEMESH_LIPS);
+  assert.equal(oval.length,36);
+  assert.equal(triangles.length,(898+2*36)*3);
+  assert.equal(new Set(triangles).size,LANDMARK_COUNT+36);
+  assert.ok(triangles.every(i=>i<LANDMARK_COUNT+36));
+});
+test('Landmark stabilization damps jitter but follows fast motion and resets on loss',()=>{
+  const points=Array.from({length:LANDMARK_COUNT},(_,i)=>({x:.4+i%12*.008,y:.3+Math.floor(i/12)*.004,z:0}));
+  points[234].x=.35;points[454].x=.65;
+  assert.equal(validFace(points),true);
+  const previous=stabilizeFace(null,points,33);
+  const jitter=points.map(p=>({...p,x:p.x+.002}));
+  const small=stabilizeFace(previous,jitter,20);
+  assert.ok(small[0].x>previous[0].x&&small[0].x<jitter[0].x);
+  const move=points.map(p=>({...p,x:p.x+.1}));
+  const large=stabilizeFace(previous,move,20);
+  assert.ok(Math.abs(large[0].x-move[0].x)<.005);
+  assert.equal(stabilizeFace(previous,null,20),null);
+  assert.equal(validFace([{x:0,y:0,z:0}]),false);
+});
+
+import {fireworks} from './src/js/fireworks.js';
+test('The celebration is still drawing at five and eight seconds, and ends at nine',()=>{
+  const draw=fireworks(1440,900,1000,false);
+  let marks=0;
+  const ctx={
+    save(){},restore(){},translate(){},rotate(){},beginPath(){},moveTo(){},lineTo(){},quadraticCurveTo(){},
+    fillRect(){marks++},stroke(){marks++}
+  };
+  for(const t of [1200,6000,9000]){marks=0;draw(ctx,t);assert.ok(marks>0)}
+  marks=0;draw(ctx,10100);assert.equal(marks,0);
 });
