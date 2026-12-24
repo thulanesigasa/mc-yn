@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {WORDS} from './config.js';
-import {initScene} from './scene.js';
-import {createParticles,updateParticlesShaderUniforms,rotateParticles,changeShape} from './particles.js';
+import {initScene,fitCenteredWord,recenterCamera} from './scene.js';
+import {createParticles,updateParticlesShaderUniforms,rotateParticles,changeShape,resetParticlesRotation} from './particles.js';
 import {setupCamera} from './tracking.js';
 import {fireworks} from './fireworks.js';
 import {holidayTrees} from './holiday-trees.js';
@@ -33,7 +33,15 @@ function select(n){
   }
   if(paused)render(performance.now());
 }
-document.addEventListener('keydown',e=>{if(!e.repeat&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&/^[0-5]$/.test(e.key))select(Number(e.key))});
+document.addEventListener('keydown',e=>{
+  if(e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(/^[0-5]$/.test(e.key))select(Number(e.key));
+  else if(e.key.toLowerCase()==='c'){
+    velocity.x=velocity.y=velocity.z=0;previous=null;
+    recenterCamera();resetParticlesRotation(camera);
+    render(performance.now(),true);
+  }
+});
 function move(hand){
   handDetected=!!hand;
   if(!hand){previous=null;influence=0;return}
@@ -55,11 +63,11 @@ function move(hand){
   }else previous=p;
 }
 setupCamera(get('camera'),get('status'),get('notice'),get('camera-preview'),select,move);
-function render(now){
+function render(now,holdPose=false){
   const elapsed=now-burstStart;
   const burst=elapsed>=0&&elapsed<1600?Math.sin(Math.PI*Math.min(1,elapsed/1600))*.85:0;
   updateParticlesShaderUniforms(paused?0:clock.getElapsedTime(),!paused&&handDetected,paused?0:influence,paused?0:burst);
-  if(!paused){
+  if(!paused&&!holdPose){
     camRight.set(1,0,0).applyQuaternion(camera.quaternion).normalize();
     camUp.set(0,1,0).applyQuaternion(camera.quaternion).normalize();
     camForward.set(0,0,-1).applyQuaternion(camera.quaternion).normalize();
@@ -70,6 +78,7 @@ function render(now){
     controls.autoRotate=!handDetected;controls.autoRotateSpeed=handDetected?0:1;
     controls.update();
   }
+  fitCenteredWord(mesh);
   composer.render();ctx.clearRect(0,0,confetti.width,confetti.height);
   if(drawBlast)drawBlast(ctx,now);
   drawTrees(now,paused);
