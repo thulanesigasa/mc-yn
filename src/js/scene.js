@@ -36,8 +36,8 @@ export function initScene() {
     controls = new OrbitControls(camera, renderer.domElement);
     controls.target.copy(origin);
     controls.enablePan = false;
-    // Hand expansion is still the zoom gesture. Disabling wheel/pinch zoom
-    // prevents a user from accidentally cropping a centered base word.
+    // Palm distance controls zoom. Wheel/pinch zoom stays disabled so it
+    // cannot override the automatic framing and crop a word.
     controls.enableZoom = false;
     controls.enableDamping = true;
     controls.dampingFactor = 0.05;
@@ -61,18 +61,21 @@ function onWindowResize() {
 
 // The view is always looking at the word's exact origin. With a rotated
 // mesh, a bounding-box corner may need a little extra room; fit the base
-// text only, allowing its intentional hand/fist expansion to radiate freely.
-export function fitCenteredWord(mesh){
+// text, including its idle breathing scale. The intentional fist blast
+// can still radiate outward independently of this bound.
+export function fitCenteredWord(mesh,zoom=1){
     if(!camera||!controls||!mesh?.geometry.boundingBox)return;
     controls.target.copy(origin);
     camera.lookAt(origin);
     orientation.copy(camera.quaternion).invert().multiply(mesh.quaternion);
     const {min,max}=mesh.geometry.boundingBox;
+    const scale=mesh.material.uniforms.uScaleBase.value;
+    const padding=.10;
     let i=0;
     for(const x of [min.x,max.x])for(const y of [min.y,max.y])for(const z of [min.z,max.z]){
-        viewCorners[i++].set(x,y,z).applyQuaternion(orientation);
+        viewCorners[i++].set(x*scale+Math.sign(x)*padding,y*scale+Math.sign(y)*padding,z*scale+Math.sign(z)*padding).applyQuaternion(orientation);
     }
-    const distance=minimumCameraDistance(viewCorners,camera.aspect,camera.fov);
+    const distance=minimumCameraDistance(viewCorners,camera.aspect,camera.fov,.88,zoom);
     if(Math.abs(camera.position.length()-distance)>1e-5)
         camera.position.normalize().multiplyScalar(distance);
     camera.lookAt(origin);
