@@ -15,7 +15,7 @@ const confetti=get('confetti'),ctx=confetti.getContext('2d');
 const drawTrees=holidayTrees(get('holiday-trees'));
 const velocity={x:0,y:0,z:0};
 const depth=createPalmZoom();
-let handDetected=false,zoomTarget=1,zoomCurrent=1,previous=null,paused=false,burstStart=-Infinity,drawBlast=null,active='HEY',raf;
+let handDetected=false,zoomTarget=1,zoomCurrent=1,previous=null,paused=false,burstStart=-Infinity,drawBlast=null,active='HEY',raf,lastRenderTime=null;
 const camRight=new THREE.Vector3(),camUp=new THREE.Vector3(),camForward=new THREE.Vector3();
 function resize(){confetti.width=innerWidth;confetti.height=innerHeight}
 resize();addEventListener('resize',resize);
@@ -79,7 +79,9 @@ function render(now,holdPose=false){
   const elapsed=now-burstStart;
   const burst=elapsed>=0&&elapsed<1600?Math.sin(Math.PI*Math.min(1,elapsed/1600))*.85:0;
   updateParticlesShaderUniforms(paused?0:clock.getElapsedTime(),!paused&&handDetected,paused?0:burst);
-  zoomCurrent=paused?1:THREE.MathUtils.lerp(zoomCurrent,zoomTarget,.13);
+  const delta=lastRenderTime===null?16:Math.max(0,Math.min(250,now-lastRenderTime));
+  lastRenderTime=now;
+  zoomCurrent=paused?1:THREE.MathUtils.lerp(zoomCurrent,zoomTarget,1-Math.exp(-delta/130));
   if(!paused&&!holdPose){
     camRight.set(1,0,0).applyQuaternion(camera.quaternion).normalize();
     camUp.set(0,1,0).applyQuaternion(camera.quaternion).normalize();
