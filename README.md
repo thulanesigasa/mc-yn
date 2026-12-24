@@ -11,7 +11,7 @@ An interactive Christmas and New Year greeting that brings the original Particle
 - 45,000 Three.js particles with the original shader turbulence, hand expansion, orbital motion and rotation from commit `0c80e45`.
 - Stable gesture recognition with unobtrusive keyboard alternatives; the white canvas is free of visible gesture buttons.
 - A celebratory explosion when you make a fist, followed by nine seconds of staggered fireworks, falling foil and ribbons. The blessing remains in the bottom corner.
-- Live mirrored camera with the uploaded portrait textured onto a 468-landmark facial mesh, including the forehead, cheeks, jaw, eyes and lips. Adaptive filtering reduces jitter and follows head position, tilt and facial movement.
+- Live mirrored camera with the uploaded portrait textured onto a 468-landmark facial mesh, including the forehead, cheeks, jaw, eyes and lips. Adaptive filtering reduces jitter and follows head position, tilt and facial movement. The live camera is graded in monochrome to match the original portrait, including hands, body and surroundings. The festive canvas retains its original colour.
 - Fullscreen mode, animation pause, reduced-motion support and local model processing.
 
 | Gesture | Key | Result |
@@ -34,6 +34,7 @@ Hold a gesture briefly. Open your hand before making another fist. Keys 1–5 an
 | `src/js/scene.js` | Scene, camera and orbit controls |
 | `src/js/tracking.js` | Local hand and full face-mesh detection, camera lifecycle |
 | `src/js/portrait.js` | Textured face mesh, landmark smoothing and hand occlusion |
+| `src/js/camera-grade.js` | Local monochrome tone matching and bounded exposure smoothing |
 | `src/js/fireworks.js` | Nine-second festive confetti |
 | `src/js/holiday-trees.js` | Illustrated evergreen boughs, ornaments and lights |
 | `src/hands/` | Bundled MediaPipe Hands runtime |
@@ -65,7 +66,7 @@ Publish the generated `dist/` folder to static hosting.
 
 ## Camera and privacy
 
-The app calibrates the existing portrait once per camera session, then maps its texture to the detected 468-point facial surface. The mesh includes closed eye and mouth contours and a soft boundary. It is not a moving rectangular image. Adaptive smoothing follows large motion quickly while reducing small landmark jitter. Only live facial geometry is used, never identity recognition. Camera frames and landmarks remain on-device, are not stored or uploaded, and the microphone is never requested. Hand occlusion is estimated from hand landmarks; the effect is not a guarantee of anonymity. If face tracking is lost the preview displays a reposition message instead of the raw camera. Stop camera releases the stream. The local preview restricts connections and script origins to the same origin; the pinned legacy MediaPipe runtime requires JavaScript evaluation for its WASM bindings. Use number keys 0–5 if camera permission is denied.
+The app calibrates the existing portrait once per camera session, then maps its texture to the detected 468-point facial surface. The mesh includes closed eye and mouth contours and a soft boundary. It is not a moving rectangular image. Adaptive smoothing follows large motion quickly while reducing small landmark jitter. Local sampled facial midtones and contrast guide a bounded camera grade. The exposure changes gradually and the original portrait texture retains its lighting; raw model inputs are unchanged. Only live facial geometry is used, never identity recognition. Camera frames and landmarks remain on-device, are not stored or uploaded, and the microphone is never requested. Hand occlusion is estimated from hand landmarks; the effect is not a guarantee of anonymity. If face tracking is lost the preview displays a reposition message instead of the raw camera. Stop camera releases the stream. The local preview restricts connections and script origins to the same origin; the pinned legacy MediaPipe runtime requires JavaScript evaluation for its WASM bindings. Use number keys 0–5 if camera permission is denied.
 
 ## Credits and license
 
