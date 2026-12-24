@@ -39,33 +39,8 @@ test('Leaving the frame resets detection',()=>{
   assert.equal(filter(0,1100),0);
 });
 import {WORDS} from './src/js/config.js';
-import { createRequire } from 'node:module';
-import {meshTopology,stabilizeFace,validFace,LANDMARK_COUNT} from './src/js/portrait.js';
 test('Holiday words are unique and follow the requested finger counts',()=>{
   assert.deepEqual(WORDS,[null,'Merry','Christmas','And','Happy','New Year']);
-});
-
-const mp=createRequire(import.meta.url)('@mediapipe/face_mesh');
-test('Canonical surface closes eyes, mouth and softly extends the whole face outline',()=>{
-  const {triangles,oval}=meshTopology(mp.FACEMESH_TESSELATION,mp.FACEMESH_FACE_OVAL,mp.FACEMESH_LEFT_EYE,mp.FACEMESH_RIGHT_EYE,mp.FACEMESH_LIPS);
-  assert.equal(oval.length,36);
-  assert.equal(triangles.length,(898+2*36)*3);
-  assert.equal(new Set(triangles).size,LANDMARK_COUNT+36);
-  assert.ok(triangles.every(i=>i<LANDMARK_COUNT+36));
-});
-test('Landmark stabilization damps jitter but follows fast motion and resets on loss',()=>{
-  const points=Array.from({length:LANDMARK_COUNT},(_,i)=>({x:.4+i%12*.008,y:.3+Math.floor(i/12)*.004,z:0}));
-  points[234].x=.35;points[454].x=.65;
-  assert.equal(validFace(points),true);
-  const previous=stabilizeFace(null,points,33);
-  const jitter=points.map(p=>({...p,x:p.x+.002}));
-  const small=stabilizeFace(previous,jitter,20);
-  assert.ok(small[0].x>previous[0].x&&small[0].x<jitter[0].x);
-  const move=points.map(p=>({...p,x:p.x+.1}));
-  const large=stabilizeFace(previous,move,20);
-  assert.ok(Math.abs(large[0].x-move[0].x)<.005);
-  assert.equal(stabilizeFace(previous,null,20),null);
-  assert.equal(validFace([{x:0,y:0,z:0}]),false);
 });
 
 import {fireworks} from './src/js/fireworks.js';
@@ -80,23 +55,21 @@ test('The celebration is still drawing at five and eight seconds, and ends at ni
   marks=0;draw(ctx,10100);assert.equal(marks,0);
 });
 
-import {toneStatistics,matchTone,cameraFilter} from './src/js/camera-grade.js';
-test('Monochrome grade matches reference midtones and remains bounded',()=>{
-  const reference={median:105,spread:65},live={median:150,spread:80};
-  const grade=matchTone(reference,live);
-  const matched=(live.median*grade.brightness-127.5)*grade.contrast+127.5;
-  assert.ok(Math.abs(matched-reference.median)<1);
-  assert.match(cameraFilter(grade),/^grayscale\(1\) brightness\([\d.]+\) contrast\([\d.]+\)$/);
-  const extreme=matchTone({median:230,spread:250},{median:2,spread:1});
-  assert.ok(extreme.brightness<=1.5&&extreme.contrast<=1.35);
-  assert.equal(toneStatistics([1,2]),null);
-  assert.equal(toneStatistics(Array.from({length:30},(_,i)=>i*8)).median,112);
+
+import {MONOCHROME_FILTER,MONOCHROME_CONTRAST,drawMonochromeFrame} from './src/js/camera-grade.js';
+test('Camera uses a fixed neutral, high-contrast black-and-white grade',()=>{
+  assert.equal(MONOCHROME_CONTRAST,1.6);
+  assert.equal(MONOCHROME_FILTER,'grayscale(100%) contrast(1.6)');
+  assert.doesNotMatch(MONOCHROME_FILTER,/sepia|hue|saturate/);
 });
-test('Exposure correction settles instead of flickering with sudden light changes',()=>{
-  const previous={brightness:1,contrast:1};
-  const target=matchTone({median:90,spread:90},{median:165,spread:35});
-  const blended=matchTone({median:90,spread:90},{median:165,spread:35},previous,33);
-  assert.ok(blended.brightness>target.brightness&&blended.brightness<previous.brightness);
-  assert.ok(blended.contrast>previous.contrast&&blended.contrast<target.contrast);
-  assert.deepEqual(matchTone(null,null,previous),previous);
+test('A live frame is displayed without any image/face dependency, even without hands',()=>{
+  const calls=[];
+  const ctx={canvas:{width:0,height:0},save(){},restore(){},setTransform(...args){calls.push(args)},drawImage(...args){calls.push(args)}};
+  assert.equal(drawMonochromeFrame(ctx,{videoWidth:0,videoHeight:0,readyState:1}),false);
+  const video={videoWidth:640,videoHeight:480,readyState:2};
+  assert.equal(drawMonochromeFrame(ctx,video),true);
+  assert.equal(ctx.filter,MONOCHROME_FILTER);
+  assert.deepEqual(ctx.canvas,{width:640,height:480});
+  assert.deepEqual(calls[0],[-1,0,0,1,640,0]);
+  assert.deepEqual(calls[1],[video,0,0,640,480]);
 });

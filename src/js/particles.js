@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { centerGlyphPixels, centerPointCloud } from './framing.js';
 
 let particlesMesh = null;
-let currentShape = 'sphere';
+let currentShape = 'HEY';
 let targetPositions = new Float32Array(CONFIG.PARTICLE_COUNT * 3);
 let targetColors = new Float32Array(CONFIG.PARTICLE_COUNT * 3);
 
@@ -75,6 +76,8 @@ export function createParticles() {
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute('targetPosition', new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute('targetColor', new THREE.BufferAttribute(colors, 3));
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
 
     const sprite = createParticleTexture();
 
@@ -95,6 +98,8 @@ export function createParticles() {
     });
 
     particlesMesh = new THREE.Points(geometry, material);
+    // Static attribute bounds do not include shader-driven expansion.
+    particlesMesh.frustumCulled = false;
 
     // Copy initially
     targetPositions = new Float32Array(positions);
@@ -129,6 +134,7 @@ export function rotateParticles(camUp, camRight, camForward, rotationVelocity) {
 
 export function resetParticlesRotation(camera) {
     if (!particlesMesh || !camera) return;
+    particlesMesh.position.set(0, 0, 0);
     particlesMesh.setRotationFromEuler(new THREE.Euler(0, 0, 0));
     particlesMesh.lookAt(camera.position);
 }
@@ -146,6 +152,9 @@ export function changeShape(shape, camera) {
 
     particlesMesh.geometry.attributes.targetPosition.needsUpdate = true;
     particlesMesh.geometry.attributes.targetColor.needsUpdate = true;
+    particlesMesh.geometry.attributes.position.needsUpdate = true;
+    particlesMesh.geometry.computeBoundingBox();
+    particlesMesh.geometry.computeBoundingSphere();
 
     resetParticlesRotation(camera);
 }
@@ -180,9 +189,9 @@ function createParticleTexture() {
 }
 
 function generateShapePositions(type, array) {
+    const pixels = getTextPixels(type);
     for (let i = 0; i < CONFIG.PARTICLE_COUNT; i++) {
         let x, y, z;
-        const pixels = getTextPixels(type);
         const p = pixels[i % pixels.length];
         x = p.x + (Math.random() - 0.5) * 0.4;
         y = p.y + (Math.random() - 0.5) * 0.4;
@@ -191,6 +200,9 @@ function generateShapePositions(type, array) {
         array[i * 3 + 1] = y;
         array[i * 3 + 2] = z;
     }
+    // Correct for raster sidebearings, ascenders/descenders and final jitter.
+    // The world origin is the actual center of each newly generated cloud.
+    centerPointCloud(array);
 }
 
 function generateShapeColors(type, array) {
@@ -232,6 +244,5 @@ function getTextPixels(text) {
         }
     }
     if (pixels.length === 0) pixels.push({ x: 0, y: 0 });
-    textCache[text] = pixels;
-    return pixels;
+    return (textCache[text] = centerGlyphPixels(pixels));
 }
