@@ -38,3 +38,15 @@ test('Leaving the frame resets detection',()=>{
   filter(0,900);
   assert.equal(filter(0,1100),0);
 });
+import {WORDS} from './src/js/config.js';
+import {faceRect} from './src/js/portrait.js';
+test('Holiday words are unique and follow the requested finger counts',()=>{
+  assert.deepEqual(WORDS,[null,'Merry','Christmas','And','Happy','New Year']);
+});
+test('Face overlay uses mirrored position and scales to the camera frame',()=>{
+  const box=faceRect({boundingBox:{xCenter:.25,yCenter:.4,width:.2,height:.3}},640,480);
+  assert.equal(box.x,480);assert.equal(box.y,192);
+  assert.ok(Math.abs(box.rx-74.24)<.001);assert.ok(Math.abs(box.ry-83.52)<.001);
+  assert.equal(faceRect(null,640,480),null);
+  assert.equal(faceRect({boundingBox:{xCenter:.5,yCenter:.5,width:0,height:.1}},640,480),null);
+});
