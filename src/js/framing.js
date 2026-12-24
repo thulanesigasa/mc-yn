@@ -34,10 +34,10 @@ export function baseCameraDistance(aspect){
     return Math.max(30,44/Math.max(aspect,.01));
 }
 
-export function minimumCameraDistance(viewCorners,aspect,fov,margin=.88){
+export function minimumCameraDistance(viewCorners,aspect,fov,margin=.88,zoom=1){
     const tanY=Math.tan(fov*Math.PI/360)*margin;
     const tanX=tanY*Math.max(aspect,.01);
-    let distance=baseCameraDistance(aspect);
+    let distance=baseCameraDistance(aspect)/Math.max(.01,Number.isFinite(zoom)?zoom:1);
     for(const {x,y,z} of viewCorners){
         distance=Math.max(distance,z+Math.abs(x)/tanX,z+Math.abs(y)/tanY);
     }

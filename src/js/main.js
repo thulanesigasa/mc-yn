@@ -3,6 +3,7 @@ import {WORDS} from './config.js';
 import {initScene,fitCenteredWord,recenterCamera} from './scene.js';
 import {createParticles,updateParticlesShaderUniforms,rotateParticles,changeShape,resetParticlesRotation} from './particles.js';
 import {setupCamera} from './tracking.js';
+import {createPalmZoom,palmCenter,palmSpan} from './hand-depth.js';
 import {fireworks} from './fireworks.js';
 import {holidayTrees} from './holiday-trees.js';
 
@@ -13,7 +14,8 @@ const mesh=createParticles();scene.add(mesh);
 const confetti=get('confetti'),ctx=confetti.getContext('2d');
 const drawTrees=holidayTrees(get('holiday-trees'));
 const velocity={x:0,y:0,z:0};
-let handDetected=false, influence=0,previous=null,paused=false,burstStart=-Infinity,drawBlast=null,active='HEY',raf;
+const depth=createPalmZoom();
+let handDetected=false,zoomTarget=1,zoomCurrent=1,previous=null,paused=false,burstStart=-Infinity,drawBlast=null,active='HEY',raf,lastRenderTime=null;
 const camRight=new THREE.Vector3(),camUp=new THREE.Vector3(),camForward=new THREE.Vector3();
 function resize(){confetti.width=innerWidth;confetti.height=innerHeight}
 resize();addEventListener('resize',resize);
@@ -26,6 +28,8 @@ function select(n){
     document.querySelector('h1').textContent='Merry Christmas and Happy New Year!';
   }else{
     active=WORDS[n];changeShape(active,camera);
+    // The next word settles immediately; the decorative confetti still finishes.
+    burstStart=-Infinity;
     document.querySelector('h1').textContent=active;
     // Let a moving celebration finish even if another gesture changes the word.
     // A reduced-motion still is dismissed by the next gesture.
@@ -38,35 +42,46 @@ document.addEventListener('keydown',e=>{
   if(/^[0-5]$/.test(e.key))select(Number(e.key));
   else if(e.key.toLowerCase()==='c'){
     velocity.x=velocity.y=velocity.z=0;previous=null;
+    depth.reset();zoomTarget=zoomCurrent=1;
     recenterCamera();resetParticlesRotation(camera);
     render(performance.now(),true);
   }
 });
-function move(hand){
+function move(hand,aspect=1,reset=false){
+  if(reset)depth.reset();
   handDetected=!!hand;
-  if(!hand){previous=null;influence=0;return}
-  const getDist=(i,j)=>Math.hypot(hand[i].x-hand[j].x,hand[i].y-hand[j].y);
-  const avgDist=[4,8,12,16,20].reduce((sum,i)=>sum+getDist(i,0),0)/5;
-  influence=THREE.MathUtils.lerp(influence,Math.max(0,Math.min(1,(avgDist-.08)/.32)),.2);
-  // Keep the pre-holiday smoothed palm movement / plane rotation behavior.
-  const p={x:hand[8].x,y:hand[8].y,angle:Math.atan2(hand[5].y-hand[17].y,hand[5].x-hand[17].x)};
+  zoomTarget=depth.update(hand,aspect);
+  if(!hand){previous=null;return}
+  // Move/rotate using the palm centre, not extending fingertips.
+  const center=palmCenter(hand);
+  if(!center){previous=null;return}
+  const span=palmSpan(hand,aspect);
+  if(span===null){previous=null;return}
+  const p={...center,span,angle:Math.atan2(hand[5].y-hand[17].y,(hand[5].x-hand[17].x)*aspect)};
   if(previous){
     const x=THREE.MathUtils.lerp(previous.x,p.x,.2),y=THREE.MathUtils.lerp(previous.y,p.y,.2);
-    const dx=x-previous.x,dy=y-previous.y;
+    const smoothedSpan=THREE.MathUtils.lerp(previous.span,p.span,.2);
+    const growth=smoothedSpan/previous.span;
+    // A palm moving along the optical axis grows around the image centre;
+    // subtract that expected motion so depth zoom doesn't also steer rotation.
+    const dx=x-(.5+(previous.x-.5)*growth),dy=y-(.5+(previous.y-.5)*growth);
     if(Math.abs(dx)>.005||Math.abs(dy)>.005){
       if(Math.abs(dx)>Math.abs(dy))velocity.y-=dx*3.5;else velocity.x+=dy*3.5;
     }
     let angle=p.angle-previous.angle;
     if(angle>Math.PI)angle-=2*Math.PI;if(angle<-Math.PI)angle+=2*Math.PI;
     velocity.z=THREE.MathUtils.lerp(velocity.z,-angle*1.5,.3);
-    previous={x,y,angle:p.angle};
+    previous={x,y,span:smoothedSpan,angle:p.angle};
   }else previous=p;
 }
 setupCamera(get('camera'),get('status'),get('notice'),get('camera-preview'),select,move);
 function render(now,holdPose=false){
   const elapsed=now-burstStart;
   const burst=elapsed>=0&&elapsed<1600?Math.sin(Math.PI*Math.min(1,elapsed/1600))*.85:0;
-  updateParticlesShaderUniforms(paused?0:clock.getElapsedTime(),!paused&&handDetected,paused?0:influence,paused?0:burst);
+  updateParticlesShaderUniforms(paused?0:clock.getElapsedTime(),!paused&&handDetected,paused?0:burst);
+  const delta=lastRenderTime===null?16:Math.max(0,Math.min(250,now-lastRenderTime));
+  lastRenderTime=now;
+  zoomCurrent=paused?1:THREE.MathUtils.lerp(zoomCurrent,zoomTarget,1-Math.exp(-delta/130));
   if(!paused&&!holdPose){
     camRight.set(1,0,0).applyQuaternion(camera.quaternion).normalize();
     camUp.set(0,1,0).applyQuaternion(camera.quaternion).normalize();
@@ -78,7 +93,7 @@ function render(now,holdPose=false){
     controls.autoRotate=!handDetected;controls.autoRotateSpeed=handDetected?0:1;
     controls.update();
   }
-  fitCenteredWord(mesh);
+  fitCenteredWord(mesh,zoomCurrent);
   composer.render();ctx.clearRect(0,0,confetti.width,confetti.height);
   if(drawBlast)drawBlast(ctx,now);
   drawTrees(now,paused);

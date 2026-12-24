@@ -12,7 +12,6 @@ const particleVertexShader = `
     uniform float uTime;
     uniform float uScaleBase;
     uniform float uTurbulence;
-    uniform float uHandInfluence;
     uniform float uBurst;
 
     attribute vec3 targetPosition;
@@ -32,19 +31,15 @@ const particleVertexShader = `
         tPos.y += cos(uTime * 3.0 + float(gl_VertexID)) * uTurbulence;
         tPos.z += sin(uTime * 4.0 + float(gl_VertexID)) * uTurbulence;
 
-        // Hand Expansion
-        float dist = length(tPos);
-        vDist = dist;
-        float normalizedDist = min(dist / 20.0, 1.0);
-        float expansionBoost = 1.0 + (uHandInfluence * pow(normalizedDist, 1.5) * 2.0);
-
-        tPos *= uScaleBase * expansionBoost;
+        // Distance-driven zoom is a bounded camera move, not radial deformation.
+        vDist = length(tPos);
+        tPos *= uScaleBase;
         tPos += normalize(tPos + vec3(0.001)) * uBurst * (8.0 + mod(float(gl_VertexID), 17.0));
 
         vec4 mvPosition = modelViewMatrix * vec4(tPos, 1.0);
 
         // Size attenuation based on distance
-        gl_PointSize = ${CONFIG.PARTICLE_SIZE.toFixed(2)} * (300.0 / -mvPosition.z) * (0.8 + uHandInfluence * 2.5);
+        gl_PointSize = ${CONFIG.PARTICLE_SIZE.toFixed(2)} * (300.0 / -mvPosition.z) * 0.8;
         gl_Position = projectionMatrix * mvPosition;
     }
 `;
@@ -86,7 +81,6 @@ export function createParticles() {
             uTime: { value: 0 },
             uScaleBase: { value: 1.0 },
             uTurbulence: { value: 0.05 },
-            uHandInfluence: { value: 0.0 },
             uBurst: { value: 0.0 },
             map: { value: sprite }
         },
@@ -108,17 +102,16 @@ export function createParticles() {
     return particlesMesh;
 }
 
-export function updateParticlesShaderUniforms(time, isHandDetected, handInfluence, burst = 0) {
+export function updateParticlesShaderUniforms(time, isHandDetected, burst = 0) {
     if (!particlesMesh) return;
 
     const u = particlesMesh.material.uniforms;
     u.uTime.value = time;
     u.uBurst.value = burst;
-    u.uHandInfluence.value = THREE.MathUtils.lerp(u.uHandInfluence.value, handInfluence, 0.2);
 
     if (isHandDetected) {
-        u.uScaleBase.value = THREE.MathUtils.lerp(u.uScaleBase.value, 0.2 + handInfluence * 2.3, 0.1);
-        u.uTurbulence.value = THREE.MathUtils.lerp(u.uTurbulence.value, 0.02 + handInfluence * 0.3, 0.1);
+        u.uScaleBase.value = THREE.MathUtils.lerp(u.uScaleBase.value, 1, 0.1);
+        u.uTurbulence.value = THREE.MathUtils.lerp(u.uTurbulence.value, 0.04, 0.1);
     } else {
         u.uScaleBase.value = THREE.MathUtils.lerp(u.uScaleBase.value, 1.0 + Math.sin(time * 1.5) * 0.05, 0.1);
         u.uTurbulence.value = THREE.MathUtils.lerp(u.uTurbulence.value, 0.05, 0.1);

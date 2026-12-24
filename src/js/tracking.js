@@ -64,7 +64,7 @@ export function setupCamera(button,status,notice,preview,select,move){
     video.srcObject?.getTracks().forEach(t=>t.stop());video.srcObject=null;
     preview.hidden=true;ctx.clearRect(0,0,canvas.width,canvas.height);
     button.setAttribute('aria-pressed','false');button.querySelector('span').textContent='Enable camera';
-    status.textContent='Camera off';notice.textContent=message;move(null);
+    status.textContent='Camera off';notice.textContent=message;move(null,undefined,true);
   }
   window.addEventListener('pagehide',()=>stop());
   button.onclick=async()=>{
@@ -102,7 +102,7 @@ export function setupCamera(button,status,notice,preview,select,move){
         const hand=result.multiHandLandmarks?.[0]||null;
         const count=hand?countFingers(hand,frame.width/frame.height):null;
         const n=filter(count,performance.now());
-        move(hand);
+        move(hand,frame.width/frame.height);
         if(n!==null&&n!==undefined)select(n);
         const nextStatus=hand?'Live camera · '+count+' fingers':'Live camera';
         if(status.textContent!==nextStatus)status.textContent=nextStatus;

@@ -8,8 +8,8 @@ An interactive Christmas and New Year greeting that brings the original Particle
 
 ## Features
 
-- 45,000 Three.js particles with the original shader turbulence, hand expansion, orbital motion and rotation from commit `0c80e45`. Every word is anchored to the viewport centre.
-- Stable gesture recognition with unobtrusive keyboard alternatives; the white canvas is free of visible gesture buttons.
+- 45,000 Three.js particles with the original shader turbulence, orbital motion, rotation and fist expansion from commit `0c80e45`. Every word is anchored to the viewport centre.
+- Stable gesture recognition with unobtrusive keyboard alternatives; the white canvas is free of visible gesture buttons. Palm distance controls zoom independently of finger count.
 - A celebratory explosion when you make a fist, followed by nine seconds of staggered fireworks, falling foil and ribbons. The blessing remains in the bottom corner.
 - A normal mirrored live camera with a high-contrast neutral monochrome filter. The preview shows the real camera, even when no hands are detected. No portrait overlay or face tracking. The festive canvas retains its original colour.
 - Fullscreen mode, animation pause, reduced-motion support and local model processing.
@@ -23,7 +23,7 @@ An interactive Christmas and New Year greeting that brings the original Particle
 | Five fingers | 5 | New Year |
 | Closed fist | 0 | Particle blast and confetti |
 
-Hold a gesture briefly. Open your hand before making another fist. Keys 1–5 and 0 remain available without any visible controls. Press **C** at any time to return to the centred, front-facing word. Drag to rotate, not pan; resize and gesture changes remain anchored to the middle.
+Hold a gesture briefly. Open your hand before making another fist. Keys 1–5 and 0 remain available without any visible controls. Move the entire hand closer to the camera to zoom in; move it farther away to zoom out. Opening five fingers selects New Year without changing zoom. Hold a hand at a comfortable distance for the initial calibration. Zoom is smoothed and limited to keep the word inside the viewport. Press **C** at any time to centre the front-facing view, reset zoom and recalibrate. Drag to rotate, not pan; resize and gesture changes remain anchored to the middle.
 
 ## Project structure
 
@@ -32,7 +32,8 @@ Hold a gesture briefly. Open your hand before making another fist. Keys 1–5 an
 | `index.html` | Greeting and camera controls |
 | `src/js/particles.js` | Original WebGL particle shader and shapes |
 | `src/js/scene.js` | Origin-locked camera and orbit controls |
-| `src/js/framing.js` | Glyph bounds, particle centering and perspective framing |
+| `src/js/framing.js` | Glyph bounds, particle centering and bounded perspective zoom |
+| `src/js/hand-depth.js` | Palm-size calibration and stable relative zoom |
 | `src/js/tracking.js` | Local hand detection and independent live camera lifecycle |
 | `src/js/camera-grade.js` | Neutral high-contrast monochrome video rendering |
 | `src/js/fireworks.js` | Nine-second festive confetti |
@@ -42,6 +43,7 @@ Hold a gesture briefly. Open your hand before making another fist. Keys 1–5 an
 | `scripts/` | Static build and local preview |
 | `gestures.test.mjs` | Gesture, monochrome camera and celebration tests |
 | `framing.test.mjs` | Glyph centering and responsive perspective tests |
+| `depth.test.mjs` | Finger-pose independence, depth zoom and limits |
 
 ## Technology stack
 
