@@ -6,9 +6,9 @@ export const MONOCHROME_CONTRAST=1.6;
 export const MONOCHROME_FILTER=`grayscale(100%) contrast(${MONOCHROME_CONTRAST})`;
 
 // CSS blur uses pixels, not percentages. Define 100% as a 20px radius at
-// the requested 480px camera height; 17% is a subtle 3.4px soft focus.
+// the requested 480px camera height; 38.97% maps to 7.79px soft focus.
 // Scale its radius with the source resolution to keep the look consistent.
-export const CAMERA_BLUR_STRENGTH=0.17;
+export const CAMERA_BLUR_STRENGTH=0.3897;
 export const CAMERA_BLUR_MAX_RADIUS=20;
 export function cameraPreviewFilter(height=480){
   const radius=Number((CAMERA_BLUR_STRENGTH*CAMERA_BLUR_MAX_RADIUS*height/480).toFixed(2));
