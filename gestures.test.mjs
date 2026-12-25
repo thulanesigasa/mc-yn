@@ -63,11 +63,11 @@ test('Camera uses a fixed neutral, high-contrast black-and-white grade',()=>{
   assert.equal(MONOCHROME_FILTER,'grayscale(100%) contrast(1.6)');
   assert.doesNotMatch(MONOCHROME_FILTER,/sepia|hue|saturate/);
 });
-test('Camera soft focus is 17 percent, scaled consistently with source height',()=>{
-  assert.equal(CAMERA_BLUR_STRENGTH,0.17);
-  assert.equal(cameraPreviewFilter(480),'grayscale(100%) contrast(1.6) blur(3.4px)');
-  assert.equal(cameraPreviewFilter(960),'grayscale(100%) contrast(1.6) blur(6.8px)');
-  assert.equal(cameraPreviewFilter(240),'grayscale(100%) contrast(1.6) blur(1.7px)');
+test('Camera soft focus is 38.97 percent, scaled consistently with source height',()=>{
+  assert.equal(CAMERA_BLUR_STRENGTH,0.3897);
+  assert.equal(cameraPreviewFilter(480),'grayscale(100%) contrast(1.6) blur(7.79px)');
+  assert.equal(cameraPreviewFilter(960),'grayscale(100%) contrast(1.6) blur(15.59px)');
+  assert.equal(cameraPreviewFilter(240),'grayscale(100%) contrast(1.6) blur(3.9px)');
   assert.doesNotMatch(cameraPreviewFilter(),/sepia|hue|saturate/);
 });
 test('A live frame is displayed without any image/face dependency, even without hands',()=>{
