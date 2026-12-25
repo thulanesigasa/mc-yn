@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {WORDS} from './config.js';
+import {WORDS,HOLIDAY_GREETING} from './config.js';
 import {initScene,fitCenteredWord,recenterCamera} from './scene.js';
 import {createParticles,updateParticlesShaderUniforms,rotateParticles,changeShape,resetParticlesRotation} from './particles.js';
 import {setupCamera} from './tracking.js';
@@ -25,7 +25,7 @@ function select(n){
     // The original word particles expand in 3D; colored confetti is layered above them.
     burstStart=performance.now();
     drawBlast=fireworks(confetti.width,confetti.height,burstStart,paused);
-    document.querySelector('h1').textContent='Merry Christmas and Happy New Year!';
+    document.querySelector('h1').textContent=HOLIDAY_GREETING+'!';
   }else{
     active=WORDS[n];changeShape(active,camera);
     // The next word settles immediately; the decorative confetti still finishes.

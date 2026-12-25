@@ -11,19 +11,19 @@ A gesture-controlled Christmas and New Year greeting that brings the original Pa
 - 45,000 Three.js particles with the original shader turbulence, orbital motion, rotation and fist expansion from commit `0c80e45`. Every word is anchored to the viewport centre.
 - Stable gesture recognition with unobtrusive keyboard alternatives; the white canvas is free of visible gesture buttons. Palm distance controls zoom independently of finger count.
 - A celebratory explosion when you make a fist, followed by nine seconds of staggered fireworks, falling foil and ribbons. The blessing remains in the bottom corner.
-- A normal mirrored live camera with a high-contrast neutral monochrome filter. The preview shows the real camera, even when no hands are detected. No portrait overlay or face tracking. The festive canvas retains its original colour.
+- A normal mirrored live camera with a high-contrast neutral monochrome filter and 17% soft-focus blur. The preview shows the real camera, even when no hands are detected. No portrait overlay or face tracking. The festive canvas retains its original colour.
 - Fullscreen mode, animation pause, reduced-motion support and local model processing.
 
 | Gesture | Key | Result |
 | --- | --- | --- |
 | One finger | 1 | Merry |
 | Two fingers | 2 | Christmas |
-| Three fingers | 3 | And |
-| Four fingers | 4 | Happy |
-| Five fingers | 5 | New Year |
+| Three fingers | 3 | & |
+| Four fingers | 4 | Prosperous |
+| Five fingers | 5 | 2027 |
 | Closed fist | 0 | Particle blast and confetti |
 
-Hold a gesture briefly. Open your hand before making another fist. Keys 1–5 and 0 remain available without any visible controls. Move the entire hand closer to the camera to zoom in; move it farther away to zoom out. Opening five fingers selects New Year without changing zoom. Hold a hand at a comfortable distance for the initial calibration. Zoom is smoothed and limited to keep the word inside the viewport. Press **C** at any time to centre the front-facing view, reset zoom and recalibrate. Drag to rotate, not pan; resize and gesture changes remain anchored to the middle.
+Hold a gesture briefly. Open your hand before making another fist. Keys 1–5 and 0 remain available without any visible controls. Move the entire hand closer to the camera to zoom in; move it farther away to zoom out. Opening five fingers selects 2027 without changing zoom. Hold a hand at a comfortable distance for the initial calibration. Zoom is smoothed and limited to keep the word inside the viewport. Press **C** at any time to centre the front-facing view, reset zoom and recalibrate. Drag to rotate, not pan; resize and gesture changes remain anchored to the middle.
 
 ## Project structure
 
@@ -35,7 +35,7 @@ Hold a gesture briefly. Open your hand before making another fist. Keys 1–5 an
 | `src/js/framing.js` | Glyph bounds, particle centering and bounded perspective zoom |
 | `src/js/hand-depth.js` | Palm-size calibration and stable relative zoom |
 | `src/js/tracking.js` | Local hand detection and independent live camera lifecycle |
-| `src/js/camera-grade.js` | Neutral high-contrast monochrome video rendering |
+| `src/js/camera-grade.js` | Neutral high-contrast monochrome video rendering and 17% soft focus |
 | `src/js/fireworks.js` | Nine-second festive confetti |
 | `src/js/holiday-trees.js` | Illustrated evergreen boughs, ornaments and lights |
 | `src/hands/` | Bundled MediaPipe Hands runtime |
@@ -78,7 +78,7 @@ Publish the generated `dist/` folder to static hosting.
 
 ## Camera and privacy
 
-The preview displays the ordinary mirrored camera using a neutral grayscale filter and strong contrast. The camera runs independently of the hand tracker so the video remains visible if no hand is detected. Only hands are tracked; there is no face detector, portrait overlay or picture calibration. The camera feed is never stored or uploaded, and the microphone is never requested. Stop camera releases the stream. The local preview restricts connections and script origins to the same origin; the pinned MediaPipe Hands runtime requires JavaScript evaluation for its WASM bindings. Use number keys 0–5 if camera permission is denied.
+The preview displays the ordinary mirrored camera using a neutral grayscale filter, strong contrast and a fixed 17% soft-focus blur (3.4 px at the 480px reference camera height, scaled to source resolution). The hand tracker receives the unfiltered original video, so blur does not alter gesture detection or particle sharpness. The camera runs independently of the hand tracker so the video remains visible if no hand is detected. Only hands are tracked; there is no face detector, portrait overlay or picture calibration. The camera feed is never stored or uploaded, and the microphone is never requested. Stop camera releases the stream. The local preview restricts connections and script origins to the same origin; the pinned MediaPipe Hands runtime requires JavaScript evaluation for its WASM bindings. Use number keys 0–5 if camera permission is denied.
 
 ## Credits and license
 
