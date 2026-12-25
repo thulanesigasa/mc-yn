@@ -38,9 +38,10 @@ test('Leaving the frame resets detection',()=>{
   filter(0,900);
   assert.equal(filter(0,1100),0);
 });
-import {WORDS} from './src/js/config.js';
+import {WORDS,HOLIDAY_GREETING} from './src/js/config.js';
 test('Holiday words are unique and follow the requested finger counts',()=>{
-  assert.deepEqual(WORDS,[null,'Merry','Christmas','And','Happy','New Year']);
+  assert.deepEqual(WORDS,[null,'Merry','Christmas','&','Prosperous','2027']);
+  assert.equal(HOLIDAY_GREETING,'Merry Christmas & Prosperous 2027');
 });
 
 import {fireworks} from './src/js/fireworks.js';
@@ -56,11 +57,18 @@ test('The celebration is still drawing at five and eight seconds, and ends at ni
 });
 
 
-import {MONOCHROME_FILTER,MONOCHROME_CONTRAST,drawMonochromeFrame} from './src/js/camera-grade.js';
+import {MONOCHROME_FILTER,MONOCHROME_CONTRAST,CAMERA_BLUR_STRENGTH,cameraPreviewFilter,drawMonochromeFrame} from './src/js/camera-grade.js';
 test('Camera uses a fixed neutral, high-contrast black-and-white grade',()=>{
   assert.equal(MONOCHROME_CONTRAST,1.6);
   assert.equal(MONOCHROME_FILTER,'grayscale(100%) contrast(1.6)');
   assert.doesNotMatch(MONOCHROME_FILTER,/sepia|hue|saturate/);
+});
+test('Camera soft focus is 17 percent, scaled consistently with source height',()=>{
+  assert.equal(CAMERA_BLUR_STRENGTH,0.17);
+  assert.equal(cameraPreviewFilter(480),'grayscale(100%) contrast(1.6) blur(3.4px)');
+  assert.equal(cameraPreviewFilter(960),'grayscale(100%) contrast(1.6) blur(6.8px)');
+  assert.equal(cameraPreviewFilter(240),'grayscale(100%) contrast(1.6) blur(1.7px)');
+  assert.doesNotMatch(cameraPreviewFilter(),/sepia|hue|saturate/);
 });
 test('A live frame is displayed without any image/face dependency, even without hands',()=>{
   const calls=[];
@@ -68,7 +76,7 @@ test('A live frame is displayed without any image/face dependency, even without 
   assert.equal(drawMonochromeFrame(ctx,{videoWidth:0,videoHeight:0,readyState:1}),false);
   const video={videoWidth:640,videoHeight:480,readyState:2};
   assert.equal(drawMonochromeFrame(ctx,video),true);
-  assert.equal(ctx.filter,MONOCHROME_FILTER);
+  assert.equal(ctx.filter,cameraPreviewFilter(480));
   assert.deepEqual(ctx.canvas,{width:640,height:480});
   assert.deepEqual(calls[0],[-1,0,0,1,640,0]);
   assert.deepEqual(calls[1],[video,0,0,640,480]);
